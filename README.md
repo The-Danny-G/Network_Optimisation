@@ -1,1 +1,3 @@
-# Network_Optimisation
+# Boolean Network Optimisation
+
+This repository details the coding I have done experimenting with a MaBoSS-adjacent technique for Boolean network optimisation. We use a very similar simulation model based off Stoll et. al. (2012), except run the Markov chain only once and for longer, with random noise making sure we do not end up stuck in a stable state for the entire run. Rather, we explore the state space, both cyclical and fixed point alike. We then compare the _distribution_ of the states visited in these runs to those seen in the observed data, which we assume to have come from similar dynamics. 
