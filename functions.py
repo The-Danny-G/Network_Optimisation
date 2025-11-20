@@ -1,0 +1,308 @@
+import numpy as np
+from scipy.spatial.distance import jensenshannon
+
+##################
+# Functions for Simulation
+##################
+
+
+### Function to evaluate the Boolean rules at each step
+def evaluate_rule(rules, nodes, bools):
+
+    # Empty output (of boolean values)
+    output = np.empty((0,0),dtype=bool)
+
+    # Creating dictionary of the current boolean value of each node
+    bools_dict = dict(zip(nodes,bools))
+
+    # Evaluate the rule for each rule in the array
+    for rule in rules:
+
+        # Use the bools_dict to replace target names with their bool values
+        el = bool(eval(rule, {}, bools_dict))
+        output = np.append(output,el)
+
+    return(output)
+    
+    
+### Function to calculate all possible asynchronous updates
+def async_update(bool_val, input_val):
+    if ((bool_val == False) & (input_val == True)):
+        return(True)
+    elif((bool_val == True) & (input_val == False)):
+        return(True)
+    else:
+        return(False)
+        
+ 
+### Code for getting the distributions of NODES from a run
+def nodedist(run,nodes,doplot=False):
+
+    # Adding up every column of the run matrix
+    test = np.sum(run,axis=0)
+
+    # Normalising the array
+    test = test/len(run)
+
+    # Either plot the results or return them
+    if doplot:
+
+        plt.figure(figsize=(10,4))
+        plt.bar(nodes,test)
+
+    else:
+
+        return(test)
+      
+      
+####################
+# Main Noisy Simulation Function
+####################
+  
+def noisy_run_optimised(nodes, rules, num_nodes, run_len, p_noise, track=False, stable=False, isnoise=False):
+     
+    # Defining number of nodes
+    N = num_nodes
+
+    # Creating empty matrix with 13 columns ready for states to be appended (and empty array for probabilities)
+    states = np.empty((0,N))
+    state_probs = []
+
+    # Creating matrix of full simulation
+    if track:
+        tracked_states = np.empty((0,N))
+
+    # Tracking whether the state is stable or not
+    if stable:
+        stables = []
+    
+    # Track whether a change is noise or not
+    if isnoise:
+        noises = []
+
+    # Setting random initial conditions
+    bools = np.random.choice((True, False), size=N, p=[0.5, 0.5])
+
+    # Evaluate the rules
+    boolinput = evaluate_rule(rules,nodes,bools)
+
+    # Calculate async transitions
+    asyncs = np.array([async_update(x, y) for x, y in zip(bools, boolinput)])
+
+    # Begin the full simulation
+    for i in range(run_len):
+
+        # Step 1: Check for asynchronous updates
+        is_async = np.any(asyncs)
+
+        # Checking to see whether there actually are any 
+        if (is_async==True):
+
+            # Step 2: Randomly select a node from this new subset
+            node_to_update = np.random.choice(nodes[asyncs])
+            #print(node_to_update)
+
+            # Get index
+            index_to_update = np.where(nodes == node_to_update)
+
+            # Step 3: Update the Boolean value of the node
+            if ((bools[index_to_update] == False) & (boolinput[index_to_update]==True)):
+
+                # Inactive node is turned on
+                bools[index_to_update] = True
+                
+                # Active node is turned off
+            elif((bools[index_to_update] == True) & (boolinput[index_to_update]==False)):
+
+                bools[index_to_update] = False
+
+            else:
+                print("uh oh")
+
+            if stable:
+                stables = np.append(stables,False)
+
+        if (is_async==False):
+            if stable:
+                stables = np.append(stables,True) 
+        ##################
+        # Random noise step
+        ##################
+
+        
+
+            # First of all this only happens with probability p_noise
+        noise = np.random.uniform(0,1) < p_noise
+
+        if noise:
+
+            if isnoise:
+                noises = np.append(noises,True)
+
+            #print("noise!")
+
+            # Randomly pick a node (unless it has no rule (i.e. 0 or 1))
+            
+            noisy_node = np.random.choice(nodes)
+            noisy_index = np.where(noisy_node == nodes)
+
+
+            if not (rules[noisy_index] in ['0','1']):
+            # Reverse its Boolean value
+                bools[noisy_index] = not bools[noisy_index]
+
+        if (not noise):
+            if (isnoise):
+                noises = np.append(noises,False)
+
+
+        ####################
+
+        # Step 4: Reupdate the input vals and async variables
+        boolinput = evaluate_rule(rules,nodes,bools)           
+        asyncs = np.array([async_update(x, y) for x, y in zip(bools, boolinput)])
+        
+        ################
+        # Now we do the matching code here
+        ################
+
+        matches = np.all(states == bools, axis=1)
+
+        if track:
+            tracked_states = np.vstack([tracked_states,bools])
+
+        # Now we have two options.
+
+        # Option 1: The state doesn't yet exist
+        if (sum(matches)==0):
+
+            # Add this state to the dataframe (and add a 1 to the state probs)
+            states = np.vstack([states, bools])
+            state_probs = np.append(state_probs,[1])
+
+        # Option 2: The state does exist
+        else:
+
+            # Add 1 to the states probability column
+            matches_index = np.where(matches)[0]
+            state_probs[matches_index] += 1
+
+
+            
+
+    # Turning counts to probability
+    state_probs = state_probs/sum(state_probs)
+
+    # Outputting the ordered probabilities
+    sorted_state_probs = np.sort(state_probs)[::-1]
+    sorted_states = states[np.argsort(state_probs)[::-1],]
+    
+    if (track and stable and isnoise):
+
+        return(sorted_states, sorted_state_probs, tracked_states, stables, noises)
+    
+    elif(track and stable and (not isnoise)):
+
+        return(sorted_states, sorted_state_probs, tracked_states, stables)
+    
+    elif(track and (not stable) and (not isnoise)):
+
+        return(sorted_states, sorted_state_probs, tracked_states)
+    
+    else:
+
+        return(sorted_states, sorted_state_probs)
+        
+        
+##################
+# Functions for Permuations and Comparisons
+##################
+
+
+### Code for turning sif network into a list of python boolean rules
+def sir_to_array(sir, nodes):
+
+    # Empty output
+    output=[]
+
+    for i in range(len(nodes)):
+
+        # Pick a node    
+        node = nodes[i]
+
+        # Convert the rule in .sif format to a string
+        rule = str(sir[node])
+
+        # Changing every instance of '!' as a negation to 'not ' as for eval to work
+        rule = re.sub(r'!([A-Za-z_]\w*)', r'(not \1)', rule)
+
+        # Add to output of python boolean rules
+        output = np.append(output,rule)
+
+    return(output)
+    
+    
+### Function for merging two matrices of states and their respective probabilities
+def sim_union(mat1,mat2,vec1,vec2):
+
+    # Sticking two matrices on top of each other
+    all_rows = np.vstack([mat1,mat2])
+
+    # Making this matrix only contain unique rows, but keeping the indices of these rows
+    unique_rows, inverse_idx = np.unique(all_rows, axis=0, return_inverse=True)
+
+    # New columns full of nans the length of this new unique matrix
+    vA_col = np.full(len(unique_rows), np.nan)
+    vB_col = np.full(len(unique_rows), np.nan)
+
+    # Fill from A
+    vA_col[inverse_idx[:len(mat1)]] = vec1
+    # Fill from B
+    vB_col[inverse_idx[len(mat1):]] = vec2
+
+    # Sticking these two columns onto the matrix of unique states
+    combined = np.hstack([unique_rows, vA_col[:, None], vB_col[:, None]])
+
+    return(combined)
+    
+
+### Function for getting distribution of states from 'observed' data    
+def data_to_dist(snapshot):
+
+    snapshotstates = np.empty((0,snapshot.shape[1]))
+    snapshotstateprobs = []
+
+    for i in range(len(snapshot)):
+
+        matches = np.all(snapshotstates == snapshot[i], axis=1)
+
+        # Option 1: The state doesn't yet exist
+        if (sum(matches)==0):
+
+            # Add this state to the dataframe (and add a 1 to the state probs)
+            snapshotstates = np.vstack([snapshotstates, snapshot[i]])
+            snapshotstateprobs = np.append(snapshotstateprobs,[1])
+
+        # Option 2: The state does exist
+        else:
+
+            # Add 1 to the states probability column
+            matches_index = np.where(matches)[0]
+            snapshotstateprobs[matches_index] += 1
+
+    snapshotstateprobs = snapshotstateprobs/sum(snapshotstateprobs)
+
+    # Outputting the ordered probabilities
+    sorted_state_probs = np.sort(snapshotstateprobs)[::-1]
+    sorted_states = snapshotstates[np.argsort(snapshotstateprobs)[::-1],]
+
+    return(sorted_states, sorted_state_probs)
+    
+    
+    
+###############
+# Functions for Optimisation
+###############
+
+
+
