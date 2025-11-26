@@ -1,0 +1,17 @@
+ptc	inhibit	PTC
+hh	inhibit	CI
+SLP	activate	EN
+SLP	inhibit	wg
+PTC	inhibit	CIR
+PTC	inhibit	CIA
+HH	activate	PTC
+HH	inhibit	CIR
+EN	activate	CI
+EN	inhibit	ptc
+EN	inhibit	hh
+CIR	inhibit	wg
+CIR	activate	hh
+CIA	activate	wg
+CIA	activate	ptc
+CI	activate	CIR
+CI	activate	CIA
