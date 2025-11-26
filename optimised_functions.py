@@ -4,6 +4,7 @@ from numba.typed import List
 from sympy import symbols, sympify
 from itertools import product
 import numpy as np
+import re
 
 ############
 # Functions for encoding logical rules

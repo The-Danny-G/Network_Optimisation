@@ -1,5 +1,6 @@
 import numpy as np
 from scipy.spatial.distance import jensenshannon
+import re
 
 ##################
 # Functions for Simulation
