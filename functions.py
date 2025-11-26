@@ -304,24 +304,8 @@ def data_to_dist(snapshot):
 # Functions for Optimisation
 ###############
 
-# Main fitness function (with nesting to allow for parameter changes
-def fitness_func_maker(runs, prob):
 
-    def fitness_func(ga_instance, solution,solution_idx):
 
-        decoded_rules = [lookup[i][gene] for i, gene in enumerate(solution)]
-
-        decoded_rules = np.array(decoded_rules)
-
-        res_mat, res_vec = noisy_run_optimised(med_nodes,decoded_rules,len(med_nodes),runs,prob)
-        union = sim_union(truemat, res_mat, truevec, res_vec)
-        p = np.nan_to_num(union[:,len(med_nodes)], nan=0)
-        q = np.nan_to_num(union[:,(len(med_nodes)+1)], nan=0)
-        dist = jensenshannon(p,q)*(-1)
-
-        return(dist)
-    
-    return fitness_func
 
 
 
