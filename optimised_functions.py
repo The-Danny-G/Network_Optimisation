@@ -54,6 +54,39 @@ def encodedrules(rules,nodes):
 
     return(tt_rules, tt_rules_vars)
     
+# Function for encoding all possible rules per node into truth table format
+def encodedallrules(nodes, rules_dict):
+
+    tt_rules_vars = []
+    tt_rules = []
+
+    for i in range(len(nodes)):
+
+        node = nodes[i]
+        rules = rules_dict[node]
+
+        # Creating blank arrays
+        tt_rule = []
+        tt_rules_var = []
+
+        # Look through every possible rule
+        for j in range(len(rules)):
+
+            val1, val2 = dnf_to_tt(rules[j])
+
+            val2 = [int(np.where(v==nodes)[0][0]) for v in val2]
+
+            val1 = np.array(val1)
+            val2 = np.array(val2)
+
+            tt_rule.append(val1)
+            tt_rules_var.append(val2)
+
+        tt_rules.append(tt_rule)
+        tt_rules_vars.append(tt_rules_var[0])
+
+    return(tt_rules, tt_rules_vars)
+    
     
 ##############
 # Functions for optimised simulation
@@ -279,3 +312,122 @@ def noisy_run_optimised_jit(tt_rules,tt_rules_vars,num_nodes,run_len,p_noise):
 
 
     return(states,sorted_states,sorted_state_probs)
+    
+    
+    
+# Same thing but with a set.seed option for less stochasticity
+@njit
+def noisy_run_optimised_jit_seed(tt_rules,tt_rules_vars,num_nodes,run_len,p_noise,seed):
+
+    np.random.seed(seed)
+
+    trackstates = List.empty_list(types.float64[:])
+    stateprobs = List.empty_list(types.float64)
+    #trackstates.clear()
+    #stateprobs.clear()
+     
+    # Defining number of nodes
+    N = num_nodes
+
+    indexes = np.arange(num_nodes)
+
+    # Creating empty list ready for rows to be appended (converted to array later) (same for state probabilities)
+    states = np.zeros((run_len, num_nodes),dtype=np.int64)
+
+    # Setting random initial conditions
+    bools = np.random.randint(0, 2, size=N)
+
+    # Evaluate the rules
+    boolinput = jit_evaluate_rules(bools,tt_rules_vars,tt_rules)
+
+    # Calculate async transitions
+    asyncs = jit_async_updates(bools,boolinput)
+
+
+    ###### Begin the full simulation
+    for i in range(run_len):
+
+        # Step 1: Check for asynchronous updates
+        is_async = jitany(asyncs,1)
+
+        # Checking to see whether there actually are any 
+        if (is_async==True):
+
+            async_indexes = indexes[jitbooleanise(asyncs)]
+            rand_int = np.random.randint(0,len(async_indexes))
+            index_to_update = async_indexes[rand_int]
+
+            # Step 3: Update the Boolean value of the node
+            if ((bools[index_to_update] == 0) & (boolinput[index_to_update]==1)):
+
+                # Inactive node is turned on
+                bools[index_to_update] = 1
+                
+                # Active node is turned off
+            elif((bools[index_to_update] == 1) & (boolinput[index_to_update]==0)):
+
+                bools[index_to_update] = 0
+
+        ##################
+        # Random noise step
+        ##################
+
+        # First of all this only happens with probability p_noise
+        noise = np.random.uniform(0,1) < p_noise
+
+        if noise:
+
+            # Randomly pick a node (unless it has no rule (i.e. 0 or 1))
+            noise_rand_int = np.random.randint(0,len(indexes))
+            noise_index_to_update = indexes[noise_rand_int]
+
+            # Reverse its Boolean value
+            bools[noise_index_to_update] = abs(1-bools[noise_index_to_update])
+
+        # Step 4: Reupdate the input vals and async variables
+        boolinput = jit_evaluate_rules(bools,tt_rules_vars,tt_rules)
+        asyncs = jit_async_updates(bools,boolinput)
+        
+        # Step 5: Record state
+        states[i,:] = bools
+
+        # Record state for truemat and truevec
+        dat = bools.astype(np.float64)
+
+        matches = jit_matches(trackstates,dat)
+
+        # Option 1: State does not yet exist
+        if (sum(matches)==0):
+
+            trackstates.append(dat)
+            stateprobs.append(1)
+
+         #Option 2: does exist
+        else:
+
+            stateprobs[matches[0]] += 1
+    
+
+    tot = sum(stateprobs)
+
+    stateprobs2 = np.zeros(len(stateprobs))
+
+    for i in range(len(stateprobs)):
+
+        stateprobs2[i] = stateprobs[i]/tot
+
+    sorted_state_probs = np.sort(stateprobs2)[::-1]
+    
+    sorted_prob_indices = np.argsort(stateprobs2)[::-1]
+    sorted_states = List.empty_list(types.float64[:])
+    for i in range(len(sorted_prob_indices)):
+
+        sorted_states.append(trackstates[sorted_prob_indices[i]])
+
+
+
+    return(states,sorted_states,sorted_state_probs)
+    
+    
+    
+
