@@ -1,0 +1,9 @@
+A activates B
+A activates C
+A activates E
+B inhibits D
+C inhibits B
+C inhibits E
+D activates C
+D activates E
+
