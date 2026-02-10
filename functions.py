@@ -301,10 +301,79 @@ def data_to_dist(snapshot):
     
     
     
-###############
-# Functions for Optimisation
-###############
+###########
+# Functions for changing file type
+###########
 
+### Function for going from the 'Boolean expressions' file from CellCollective to a BoolNet file 
+def exp_to_bnet(input_text):
+
+    # Split text into lines
+    lines = input_text.strip().split('\n')
+    
+    # Add the default beginning to a .bnet file
+    output = ["# model in BoolNet format","# the header targets, factors is mandatory to be importable in the R package BoolNet"," ", "targets, factors"]
+    
+    for line in lines:
+        if '=' not in line: continue
+        
+        # Split into target and logic
+        target, logic = line.split('=', 1)
+
+        # Remove parenthesis
+        logic = re.sub(r'[()]', '', logic)
+        
+        # Replace operators
+        logic = re.sub(r'\bAND\b', '&', logic)
+        logic = re.sub(r'\bOR\b', ' | ', logic)
+        logic = re.sub(r'\bNOT\b', '!', logic)
+
+        # Clean up whitespace and format
+        clean_target = re.sub(r'\s+', '', target)
+        clean_logic = re.sub(r'\s+', '', logic)
+        output.append(f"{clean_target}, {clean_logic}")
+        
+    return "\n".join(output)
+
+
+
+
+### Function to go from a .bnet file to a generalised .sif file
+def bnet_to_signed_sif(f):
+
+    # Take all lines which are not part of the heading	
+    lines = [line.strip() for line in f.splitlines() if line.strip() and not line.startswith('#') and not line.startswith("targets")]
+
+    interactions = set()
+    
+    for line in lines:
+        if ',' in line:
+        
+            # Split into target and logic	 
+            target, logic = line.split(',', 1)
+            target = target.strip()
+            
+            # This regex finds all words (nodes) in the logic string
+            # and captures the character immediately preceding them
+            matches = re.finditer(r'(!|not\s+)?\b(\w+)\b', logic)
+            
+            for m in matches:
+                prefix = m.group(1)
+                regulator = m.group(2)
+                
+                # Filter out Boolean constants and keywords
+                if regulator.lower() in ['true', 'false', 'and', 'or', 'not', '1', '0']:
+                    continue
+                
+                # Determine sign: -1 if '!' or 'not' is present, else 1
+                sign = "-1" if prefix else "1"
+                interactions.add(f"{regulator} {sign} {target}")
+
+    return(interactions)
+                
+                
+
+	
 
 
 
