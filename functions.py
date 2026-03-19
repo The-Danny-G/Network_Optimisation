@@ -235,7 +235,7 @@ def sir_to_array(sir, nodes):
         rule = str(sir[node])
 
         # Changing every instance of '!' as a negation to 'not ' as for eval to work
-        rule = re.sub(r'!([A-Za-z_]\w*)', r'(not \1)', rule)
+        rule = re.sub(r'!([A-Za-z0-9_-]+)', r'(not \1)', rule)
 
         # Add to output of python boolean rules
         output = np.append(output,rule)
