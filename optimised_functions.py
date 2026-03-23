@@ -316,7 +316,7 @@ def noisy_run_optimised_jit(tt_rules,tt_rules_vars,num_nodes,run_len,p_noise):
     
     
 # Same thing but with a set.seed option for less stochasticity
-@njit
+@njit(cache=True)
 def noisy_run_optimised_jit_seed(tt_rules,tt_rules_vars,num_nodes,run_len,p_noise,seed):
 
     np.random.seed(seed)
