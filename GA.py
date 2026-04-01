@@ -43,7 +43,7 @@ def popeval(pop,pop_size,runs,truemat,truevec,lookup,tt_vars,N,prob,seed,nodes):
     # Changing from index form to numba sim form for every chrom
     for i in range(pop_size):
 
-        decoded_rules = [lookup[i][rule] for i, rule in enumerate(pop[i])]
+        decoded_rules = [lookup[j][rule] for j, rule in enumerate(pop[i])]
 
         decoded_pop.append(decoded_rules)   
 

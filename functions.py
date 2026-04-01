@@ -244,7 +244,43 @@ def sir_to_array(sir, nodes):
     
     
 ### Function for merging two matrices of states and their respective probabilities
-def sim_union(mat1,mat2,vec1,vec2):
+def sim_union(mat1, mat2, vec1, vec2):
+    # Ensure inputs are proper numpy arrays
+    mat1 = np.asarray(mat1)
+    mat2 = np.asarray(mat2)
+    vec1 = np.asarray(vec1)
+    vec2 = np.asarray(vec2)
+    
+    # Sticking two matrices on top of each other
+    all_rows = np.vstack([mat1, mat2])
+
+    # Making this matrix only contain unique rows, but keeping the indices of these rows
+    unique_rows, inverse_idx = np.unique(all_rows, axis=0, return_inverse=True)
+
+    # New columns full of nans the length of this new unique matrix
+    vA_col = np.full(len(unique_rows), np.nan)
+    vB_col = np.full(len(unique_rows), np.nan)
+
+    # Split inverse indices correctly
+    inverse_idx_A = inverse_idx[:len(mat1)]
+    inverse_idx_B = inverse_idx[len(mat1):]
+    
+    # Fill from A - handle size mismatch gracefully
+    for i, idx in enumerate(inverse_idx_A):
+        if i < len(vec1):
+            vA_col[idx] = vec1[i]
+    
+    # Fill from B - handle size mismatch gracefully
+    for i, idx in enumerate(inverse_idx_B):
+        if i < len(vec2):
+            vB_col[idx] = vec2[i]
+
+    # Sticking these two columns onto the matrix of unique states
+    combined = np.hstack([unique_rows, vA_col[:, None], vB_col[:, None]])
+
+    return combined
+    
+def sim_union2(mat1,mat2,vec1,vec2):
 
     # Sticking two matrices on top of each other
     all_rows = np.vstack([mat1,mat2])
