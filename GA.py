@@ -10,18 +10,19 @@ from optimised_functions import *
 
 # Defining parallel njit function for fast population sims
 @njit(parallel=True)
-def supersim(decoded_pop_numba, tt_vars, N, runs, prob, seed, pop_size,vector_type,inner_list_type):
-
+def supersim(decoded_pop_numba, tt_vars, N, runs, prob, seed, pop_size, vector_type, inner_list_type):
     vecs = List.empty_list(vector_type)
     mats = List.empty_list(inner_list_type)
-
+    indices = List.empty_list(types.int64)
+    
     for i in prange(pop_size):
         a, mat1, vec1 = noisy_run_optimised_jit_seed(decoded_pop_numba[i], tt_vars, N, runs, prob, seed)
-
+        
         vecs.append(vec1)
         mats.append(mat1)
-
-    return(mats, vecs)
+        indices.append(i)
+    
+    return mats, vecs, indices
 
 
 # All the non numba part
@@ -59,9 +60,17 @@ def popeval(pop,pop_size,runs,truemat,truevec,lookup,tt_vars,N,prob,seed,nodes):
 
     # Parallel simulating
 
-    mats, vecs = supersim(decoded_pop_numba,tt_vars,N,runs,prob,seed,pop_size,types.float64[:],types.ListType(types.float64[:]))
+    #mats, vecs = supersim(decoded_pop_numba,tt_vars,N,runs,prob,seed,pop_size,types.float64[:],types.ListType(types.float64[:]))
+    mats, vecs, indices = supersim(decoded_pop_numba,tt_vars,N,runs,prob,seed,pop_size,types.float64[:],types.ListType(types.float64[:]))
 
     # Evaluating metric
+
+    # Create a mapping from index to position
+    index_map = {indices[i]: i for i in range(len(indices))}
+    # Reorder mats and vecs according to original order
+    mats = [mats[index_map[i]] for i in range(pop_size)]
+    vecs = [vecs[index_map[i]] for i in range(pop_size)]
+
 
     met = [metric(a,b,truemat,truevec,nodes) for a,b in zip(mats, vecs)]
 

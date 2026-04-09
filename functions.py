@@ -408,8 +408,32 @@ def bnet_to_signed_sif(f):
     return(interactions)
                 
                 
+# Distance function between networks
+def hamming_distance(netA, netB, N, gene_space):
 
-	
+    total_diff = 0
+    total_variable_bits = 0
+    
+    for i in range(N):
+        # Find which bit positions can vary for this gene
+        # by checking all possible rules
+        variable_positions = set()
+        
+        for possible_rule in gene_space[i]:
+            for j in range(len(possible_rule)):
+                # Check if this position differs across all possible rules
+                for other_rule in gene_space[i]:
+                    if possible_rule[j] != other_rule[j]:
+                        variable_positions.add(j)
+                        break
+        
+        # Count differences only at variable positions
+        for j in variable_positions:
+            if netA[i][j] != netB[i][j]:
+                total_diff += 1
+            total_variable_bits += 1
+    
+    return total_diff / total_variable_bits if total_variable_bits > 0 else 0
 
 
 
