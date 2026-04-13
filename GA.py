@@ -173,11 +173,70 @@ def mutation_func(N,pop, rate, pop_size,indexed_gene_space):
         mut_pop.append(chrom)
 
     return mut_pop
+
+# Basic hamming distance
+def calculate_normalized_distance(list_a, list_b):
+    total_diffs = 0
+    total_elements = 0
+    
+    # Zip the lists to iterate through pairs of arrays
+    for arr_a, arr_b in zip(list_a, list_b):
+        # Safety check: ensures arrays have the same shape to compare them
+        if arr_a.shape != arr_b.shape:
+            raise ValueError(f"Shape mismatch: {arr_a.shape} vs {arr_b.shape}")
+            
+        # Count how many elements are not equal
+        diffs = np.count_nonzero(arr_a != arr_b)
+        
+        total_diffs += diffs
+        total_elements += arr_a.size
+        
+    return total_diffs / total_elements if total_elements > 0 else 0
+
+# 3.5) Alternative Mutation Function
+def new_mutation_func(N,pop, rate, pop_size,gene_space,indexed_gene_space,num_tries):
+
+    mut_pop = []
+
+    for i in range(pop_size):
+        chrom = pop[i].copy()
+
+        # Changing to numba form
+        chrom = [gene_space[i][j] for i, j in enumerate([round(x) for x in chrom])]
+
+        # Go through each gene with a random chance of mutation
+        for j in range(N):
+            chance = np.random.uniform(0, 1)
+
+            if chance < rate:
+                possible_genes = [item for item in indexed_gene_space[j] if not np.all(item == chrom[j])]
+
+                if len(possible_genes) > 0:
+
+                    # Random sample
+                    possible_gene_idxs = np.random.choice(len(possible_genes),size = min(len(possible_genes),num_tries))
+                    possible_genes_numba = [gene_space[j][x] for x in possible_gene_idxs]
+
+                    # Choose the one with the closest hamming distance
+                    best_idx = np.argmin([calculate_normalized_distance(chrom[j],gene) for gene in possible_genes_numba])
+                    
+                    chrom[j] = possible_genes_numba[best_idx]
+
+        # Translate back to index
+        indexed_chrom = []
+    
+        for l, rule in enumerate(chrom):
+            idx = next(j for j, item in enumerate(gene_space[l]) if np.array_equal(item, rule))
+            indexed_chrom.append(idx)
+
+        mut_pop.append(indexed_chrom)
+
+    return mut_pop
     
     
 import time
 def myGA(N, nodes, truemat, truevec, lookup, tt_vars, prob, seed, pop_size, indexed_gene_space, num_gens, num_parents, mut_rate, runs,
-         elite_size=5, selection_type="rank", crossover_prob=0.5, L=5):
+          gene_space, truerules, num_tries, elite_size=5, selection_type="rank", crossover_prob=0.5, L=5, trackopt=False, mut_method=0):
 
     ### Random initial population of chromosomes
     pop = []
@@ -196,6 +255,11 @@ def myGA(N, nodes, truemat, truevec, lookup, tt_vars, prob, seed, pop_size, inde
     top_L_solutions = []  # List of tuples: (fitness, chromosome)
     fitness_per_gen = []
 
+    # If so, track the scores and model distances at each generation
+    if trackopt:
+        gen_scores = [] 
+        gen_model_dists = []
+
     ### Algorithm
 
     for gen in range(num_gens):
@@ -204,6 +268,16 @@ def myGA(N, nodes, truemat, truevec, lookup, tt_vars, prob, seed, pop_size, inde
         scores = popeval(pop,pop_size,runs,truemat,truevec,lookup,tt_vars,N,prob,seed,nodes)
         current_best = max(scores)
         fitness_per_gen.append(current_best)
+
+        if trackopt:
+
+            gen_scores.append(np.array(scores))
+
+            # Track model distances also
+            # 1.5) Evaluate model distance as well for all models
+            numba_pop = [[gene_space[i][j] for i, j in enumerate([round(x) for x in chrom])] for chrom in pop]
+            model_dists = [calculate_normalized_distance(chrom, truerules) for chrom in numba_pop]
+            gen_model_dists.append(model_dists)        
 
         # 2) Update top L solutions across all generations
         for chrom, score in zip(pop, scores):
@@ -219,8 +293,14 @@ def myGA(N, nodes, truemat, truevec, lookup, tt_vars, prob, seed, pop_size, inde
         # 4) Generate children
         children = crossover_func(N, parents, pop_size - elite_size, crossover_prob=crossover_prob)
 
-        # 5) Random mutation in the children
-        mut_children = mutation_func(N, children, mut_rate, pop_size - elite_size,indexed_gene_space)
+        # 5) Random mutation in the children (two different possible methods)
+        if mut_method==0:
+
+            mut_children = mutation_func(N, children, mut_rate, pop_size - elite_size,indexed_gene_space)
+
+        elif mut_method==1:
+
+            mut_children = new_mutation_func(N, children, mut_rate, pop_size - elite_size, gene_space, num_tries)
 
         # 6) Elitism: keep the best solutions from current population
         elite_indices = np.argsort([-x for x in scores])[:elite_size]
@@ -233,4 +313,8 @@ def myGA(N, nodes, truemat, truevec, lookup, tt_vars, prob, seed, pop_size, inde
     top_L_scores = [x[0] for x in top_L_solutions]
     top_L_chroms = [x[1] for x in top_L_solutions]
 
-    return pop, top_L_chroms, top_L_scores, fitness_per_gen
+    
+    if not trackopt:
+        return pop, top_L_chroms, top_L_scores, fitness_per_gen
+    else:
+        return pop, top_L_chroms, top_L_scores, fitness_per_gen, gen_scores, gen_model_dists
