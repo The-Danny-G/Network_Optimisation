@@ -376,21 +376,20 @@ def exp_to_bnet(input_text):
 
 ### Function to go from a .bnet file to a generalised .sif file
 def bnet_to_signed_sif(f):
-
     # Take all lines which are not part of the heading	
     lines = [line.strip() for line in f.splitlines() if line.strip() and not line.startswith('#') and not line.startswith("targets")]
 
+    # We still use a set initially to handle duplicate interactions 
+    # if the logic string references the same node twice.
     interactions = set()
     
     for line in lines:
         if ',' in line:
-        
             # Split into target and logic	 
             target, logic = line.split(',', 1)
             target = target.strip()
             
             # This regex finds all words (nodes) in the logic string
-            # and captures the character immediately preceding them
             matches = re.finditer(r'(!|not\s+)?\b(\w+)\b', logic)
             
             for m in matches:
@@ -405,7 +404,9 @@ def bnet_to_signed_sif(f):
                 sign = "-1" if prefix else "1"
                 interactions.add(f"{regulator} {sign} {target}")
 
-    return(interactions)
+    # Convert the set to a sorted list before returning
+    # This ensures the output is identical for the same input every time.
+    return sorted(list(interactions))
                 
                 
 # Distance function between networks
@@ -434,6 +435,26 @@ def hamming_distance(netA, netB, N, gene_space):
             total_variable_bits += 1
     
     return total_diff / total_variable_bits if total_variable_bits > 0 else 0
+    
+# Basic hamming
+def basic_hamming(netA, netB):
+
+    dist = 0
+    bits = 0
+
+    for i, arr in enumerate(netA):
+
+        for j in range(len(arr)):
+
+            if netA[i][j] != netB[i][j]:
+
+                dist += 1
+            
+            bits += 1
+
+    return(dist/bits)
+
+
 
 
 

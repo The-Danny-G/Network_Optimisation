@@ -34,6 +34,30 @@ def metric(mat1, vec1,truemat, truevec, nodes):
     dist = jensenshannon(p,q)*(-1)
 
     return(dist)
+    
+# All the non numba part
+def metric2(mat1, vec1,truemat, truevec, nodes, tol):
+
+    union = sim_union(mat1, truemat, vec1, truevec)
+    p = np.nan_to_num(union[:,len(nodes)], nan=0)
+    q = np.nan_to_num(union[:,(len(nodes)+1)], nan=0)
+
+    peak = max(np.concatenate((p,q)))
+
+    idxs_to_keep = []
+
+    for i in range(len(q)):
+
+        if not ((p[i] < tol*peak) & (q[i] < tol*peak)):
+
+            idxs_to_keep.append(i)
+        
+    p = [p[i] for i in idxs_to_keep]
+    q = [q[i] for i in idxs_to_keep]
+
+    dist = jensenshannon(p,q)*(-1)
+
+    return(dist)
 
 # Evaluation of metric for all elements of population
 def popeval(pop,pop_size,runs,truemat,truevec,lookup,tt_vars,N,prob,seed,nodes):
@@ -72,7 +96,7 @@ def popeval(pop,pop_size,runs,truemat,truevec,lookup,tt_vars,N,prob,seed,nodes):
     vecs = [vecs[index_map[i]] for i in range(pop_size)]
 
 
-    met = [metric(a,b,truemat,truevec,nodes) for a,b in zip(mats, vecs)]
+    met = [metric2(a,b,truemat,truevec,nodes,0.05) for a,b in zip(mats, vecs)]
 
     return(met)
     
