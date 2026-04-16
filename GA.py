@@ -300,7 +300,7 @@ def myGA(N, nodes, truemat, truevec, lookup, tt_vars, prob, seed, pop_size, inde
 
         elif mut_method==1:
 
-            mut_children = new_mutation_func(N, children, mut_rate, pop_size - elite_size, gene_space, num_tries)
+            mut_children = new_mutation_func(N, children, mut_rate, pop_size - elite_size, gene_space, indexed_gene_space, num_tries)
 
         # 6) Elitism: keep the best solutions from current population
         elite_indices = np.argsort([-x for x in scores])[:elite_size]

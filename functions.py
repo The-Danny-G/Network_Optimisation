@@ -1,6 +1,8 @@
 import numpy as np
 from scipy.spatial.distance import jensenshannon
 import re
+import bonesis
+from optimised_functions import *
 
 ##################
 # Functions for Simulation
@@ -453,6 +455,127 @@ def basic_hamming(netA, netB):
             bits += 1
 
     return(dist/bits)
+
+def marktonot(char):
+    char2 = str(char)
+    char2 = re.sub(r'!([A-Za-z_]\w*)', r'(~\1)', char2)
+    return(char2)
+
+
+#################
+# Main function for model loading
+#################
+
+### Setup function
+def setup(model_path):
+
+    ################
+    ### Loading Influence Graph
+    ################
+
+    # Opening original text file
+
+    with open(model_path+str('.txt'), 'r') as file:
+        test = file.read()
+
+    # Converting to .bnet file
+    new_test = exp_to_bnet(test)
+
+    with open(model_path+str('.bnet'), 'w') as file:
+        file.write(new_test)
+
+    # Load true network as a .bnet file
+    truenet = bonesis.BooleanNetwork(model_path+str('.bnet'))
+
+    with open(model_path+str('.bnet'), 'r') as file:
+        test = file.read()
+
+    # Converting to sif file for generality
+    new_test = bnet_to_signed_sif(test)
+
+    with open(model_path+str('.sif'), 'w') as file:
+        file.write('\n'.join(new_test))
+
+    # Loading network from influence graph
+    dom = bonesis.InfluenceGraph.from_sif(model_path+str('.sif'),exact=True)
+        
+    # Random data for BoNesis to run
+    data = {
+    "zero": {n: 0 for n in dom}, # all nodes are 0  
+    }
+
+    # Run BoNesis
+    bo = bonesis.BoNesis(dom, data)
+
+    # Get vector of nodes
+    nodes = np.array([str(x) for x in dom.nodes])
+
+    # Order nodes to be consistent
+    nodes = np.sort(nodes)
+
+    # Counting number of networks
+    N = len(nodes)
+
+    #################
+    ### Converting to Gene Space
+    #################
+
+    # Getting all possible functions per node
+    projs = bo.local_functions()
+
+    # Getting a dictionary of all rules and converting from Bonesis format
+    rules_dict = projs.as_dict()
+    # (reordering?)
+    #rules_dict = {k: rules_dict[k] for k in nodes if k in rules_dict}
+    rules_dict = {k: rules_dict[k] for k in nodes}
+    rules_dict = {k: [marktonot(item) for item in v] for k, v in rules_dict.items()}
+
+    # Converting dictionary to a list compatible with pygad
+    gene_space = list(encodedallrules(nodes, rules_dict))[0]
+    tt_vars = list(encodedallrules(nodes, rules_dict))[1]
+
+    # Encoding for use in pygad
+    indexed_gene_space = [list(range(len(g))) for g in gene_space]
+
+    indexed_gene_space
+
+    ##################
+    #### Dictionaries for going between one and the other
+    ##################
+
+    # Dictionary for getting character rules from the strings
+    lookup = []
+    for gene in gene_space:
+        reverse_map = {i: val for i, val in enumerate(gene)}
+        lookup.append(reverse_map)
+
+
+    ###############
+    # Encoding true network
+    ###############    
+
+    truerule = {node: marktonot(rule) for node, rule in truenet.items()}
+
+    # Add missing nodes to truerule with a recurrence relation
+    for node in rules_dict.keys():
+        if node not in truerule:
+            truerule[node] = node  # Assign the rule as the node itself
+
+    # Reorder truerule dictionary to match the order of nodes
+    truerule = {node: truerule[node] for node in nodes}
+
+    rules_only = [rule for node, rule in truerule.items()]
+
+    truerules, truevars = encodedrules(rules_only, nodes)
+
+    ###############
+    # Printing information
+    ###############
+    print("Successfully loaded")
+    print(f"Nodes: {len(dom.nodes)}, Edges: {len(dom.edges)}")
+
+    return(N,nodes, lookup, tt_vars, indexed_gene_space, rules_dict, gene_space, truerules, truevars, dom)
+
 
 
 
