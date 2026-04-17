@@ -81,7 +81,7 @@ def reorderedprobs(mat,vec,orderedmat):
     return(ordered_probs)
 
 # Plotting
-def bestplot(topL,topLscores, truematorder, truevec,lookup, tt_vars, N, n):
+def bestplot(topL,topLscores, truematorder, truevec,lookup, tt_vars, N, n, prob):
 
     ### Plotting
     fig, axes, = plt.subplots(1,n+1,figsize=(15,5))
@@ -94,7 +94,7 @@ def bestplot(topL,topLscores, truematorder, truevec,lookup, tt_vars, N, n):
 
         encoded_opt_rule = [lookup[j][rule] for j, rule in enumerate(topL[i])]
 
-        a,mat,vec, = noisy_run_optimised_jit_seed(encoded_opt_rule, tt_vars, N, 10000, 0.2, 42)
+        a,mat,vec, = noisy_run_optimised_jit_seed(encoded_opt_rule, tt_vars, N, 10000, prob, 42)
 
         # Plot distribution of observed data
         axes[i+1].bar(range(len(truevec[0:10])),truevec[0:10],alpha=.5)
