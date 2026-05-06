@@ -3,6 +3,8 @@ from scipy.spatial.distance import jensenshannon
 import re
 import bonesis
 from optimised_functions import *
+import matplotlib.pyplot as plt 
+import sympy as sym
 
 ##################
 # Functions for Simulation
@@ -461,6 +463,37 @@ def marktonot(char):
     char2 = re.sub(r'!([A-Za-z_]\w*)', r'(~\1)', char2)
     return(char2)
 
+# Checks how similar the optimised rules are to the true rule relative to randomised rules
+def quantile_plotter(num_chroms,num_bins, indexed_gene_space, lookup, truerules,N,encoded_topL):
+
+    # Generating random networks
+    np.random.seed(101)
+
+    topL_rand = []
+
+    for i in range(num_chroms):
+
+        network = []
+
+        for j in range(N):
+
+            indlist = indexed_gene_space[j]
+
+            ind = np.random.randint(0,len(indlist))
+
+            network.append(ind)
+
+        topL_rand.append(network)
+
+    encoded_topL_rand = [[lookup[j][rule] for j, rule in enumerate(atopL)] for atopL in topL_rand]
+
+    # Plotting
+    rand_dists = [basic_hamming(chrom, truerules) for chrom in encoded_topL_rand]
+
+    opt_dists = [basic_hamming(chrom, truerules) for chrom in encoded_topL]
+
+    plt.hist(rand_dists,bins=num_bins,density=True)
+    plt.hist(opt_dists, color='orange',density=True,bins=num_bins)
 
 #################
 # Main function for model loading
@@ -530,6 +563,8 @@ def setup(model_path):
     rules_dict = {k: rules_dict[k] for k in nodes}
     rules_dict = {k: [marktonot(item) for item in v] for k, v in rules_dict.items()}
 
+    print(rules_dict)
+
     # Converting dictionary to a list compatible with pygad
     gene_space = list(encodedallrules(nodes, rules_dict))[0]
     tt_vars = list(encodedallrules(nodes, rules_dict))[1]
@@ -576,7 +611,171 @@ def setup(model_path):
 
     return(N,nodes, lookup, tt_vars, indexed_gene_space, rules_dict, gene_space, truerules, truevars, dom)
 
+# Simplifying Boolean expressions to avoid errors in BoNesis
+def simplify_bnet(input_file, output_file):
+    with open(input_file, 'r') as f:
+        lines = f.readlines()
 
+    new_lines = []
+    
+    for line in lines:
+        line = line.strip()
+        
+        # Keep comments and the mandatory header as they are
+        if not line or line.startswith('#') or line.startswith('targets,'):
+            new_lines.append(line)
+            continue
+        
+        # Split target and factor (usually comma-separated in BoolNet)
+        if ',' in line:
+            target, factor = line.split(',', 1)
+            target = target.strip()
+            factor = factor.strip()
+            
+            # 1. Prep for SymPy (replace '!' with '~')
+            sympy_expr = factor.replace('!', '~')
+            
+            # 2. Find all unique node names (variables) in the expression
+            # This regex finds words but excludes SymPy keywords/operators
+            vars = set(re.findall(r'\b[a-zA-Z_]\w*\b', sympy_expr))
+            
+            try:
+                # 3. Define symbols and simplify
+                symbol_map = {v: sym.symbols(v) for v in vars}
+                # eval allows us to treat the string as a SymPy object
+                simplified = sym.simplify_logic(eval(sympy_expr, {"__builtins__": None}, symbol_map), form='dnf')
+                
+                # 4. Convert back to BoolNet format
+                # SymPy uses '(', ')', '&', '|', and '~'
+                clean_factor = str(simplified).replace('~', '!')
+                
+                new_lines.append(f"{target}, {clean_factor}")
+                #print(f"Simplified {target}...")
+            except Exception as e:
+                #print(f"Could not simplify {target}: {e}")
+                new_lines.append(line)
+        else:
+            new_lines.append(line)
+
+    # Write the cleaned version to a new file
+    with open(output_file, 'w') as f:
+        f.write("\n".join(new_lines))
+    #print(f"\nDone! Reduced model saved to: {output_file}")
+
+
+def edited_setup(model_path):
+
+    ################
+    ### Loading Influence Graph
+    ################
+
+    # Opening original text file
+
+    with open(model_path+str('.txt'), 'r') as file:
+        test = file.read()
+
+    # Converting to .bnet file
+    new_test = exp_to_bnet(test)
+
+    with open(model_path+str('.bnet'), 'w') as file:
+        file.write(new_test)
+
+    # Editing bnet to avoid logical redundancies
+    simplify_bnet(f'{model_path}.bnet', f'{model_path}_edited.bnet')
+
+    # Load true network as a .bnet file
+    truenet = bonesis.BooleanNetwork(model_path+str('_edited.bnet'))
+
+    with open(model_path+str('_edited.bnet'), 'r') as file:
+        test = file.read()
+
+    # Converting to sif file for generality
+    new_test = bnet_to_signed_sif(test)
+
+    with open(model_path+str('.sif'), 'w') as file:
+        file.write('\n'.join(new_test))
+
+    # Loading network from influence graph
+    dom = bonesis.InfluenceGraph.from_sif(model_path+str('.sif'),exact=True)
+        
+    # Random data for BoNesis to run
+    data = {
+    "zero": {n: 0 for n in dom}, # all nodes are 0  
+    }
+
+    # Run BoNesis
+    bo = bonesis.BoNesis(dom, data)
+
+    # Get vector of nodes
+    nodes = np.array([str(x) for x in dom.nodes])
+
+    # Order nodes to be consistent
+    nodes = np.sort(nodes)
+
+    # Counting number of networks
+    N = len(nodes)
+
+    #################
+    ### Converting to Gene Space
+    #################
+
+    # Getting all possible functions per node
+    projs = bo.local_functions()
+
+    # Getting a dictionary of all rules and converting from Bonesis format
+    rules_dict = projs.as_dict()
+    # (reordering?)
+    #rules_dict = {k: rules_dict[k] for k in nodes if k in rules_dict}
+    rules_dict = {k: rules_dict[k] for k in nodes}
+    rules_dict = {k: [marktonot(item) for item in v] for k, v in rules_dict.items()}
+
+    print(rules_dict)
+
+    # Converting dictionary to a list compatible with pygad
+    gene_space = list(encodedallrules(nodes, rules_dict))[0]
+    tt_vars = list(encodedallrules(nodes, rules_dict))[1]
+
+    # Encoding for use in pygad
+    indexed_gene_space = [list(range(len(g))) for g in gene_space]
+
+    indexed_gene_space
+
+    ##################
+    #### Dictionaries for going between one and the other
+    ##################
+
+    # Dictionary for getting character rules from the strings
+    lookup = []
+    for gene in gene_space:
+        reverse_map = {i: val for i, val in enumerate(gene)}
+        lookup.append(reverse_map)
+
+
+    ###############
+    # Encoding true network
+    ###############    
+
+    truerule = {node: marktonot(rule) for node, rule in truenet.items()}
+
+    # Add missing nodes to truerule with a recurrence relation
+    for node in rules_dict.keys():
+        if node not in truerule:
+            truerule[node] = node  # Assign the rule as the node itself
+
+    # Reorder truerule dictionary to match the order of nodes
+    truerule = {node: truerule[node] for node in nodes}
+
+    rules_only = [rule for node, rule in truerule.items()]
+
+    truerules, truevars = encodedrules(rules_only, nodes)
+
+    ###############
+    # Printing information
+    ###############
+    print("Successfully loaded")
+    print(f"Nodes: {len(dom.nodes)}, Edges: {len(dom.edges)}")
+
+    return(N,nodes, lookup, tt_vars, indexed_gene_space, rules_dict, gene_space, truerules, truevars, dom)
 
 
 

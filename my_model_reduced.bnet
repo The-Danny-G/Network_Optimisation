@@ -1,0 +1,44 @@
+# model in BoolNet format
+# the header targets, factors is mandatory to be importable in the R package BoolNet
+
+targets, factors
+PLD, GPA1
+InsPK, ABA
+Ca2_c, (CIS & !Ca2_ATPase) | (CaIM & !Ca2_ATPase)
+Malate, PEPC & !ABA & !AnionEM
+RCN1, ABA
+HTPase, Ca2_c | ROS | !pH
+ROP2, PA
+Closure, (Actin & AnionEM & KAP & !Malate) | (Actin & AnionEM & KOUT & !Malate)
+OST1, ABA
+cGMP, GC
+SphK, ABA
+ADPRc, NO
+KAP, Depolar & pH & !Ca2_c
+pH, ABA
+S1P, SphK
+Ca2_ATPase, Ca2_c
+KOUT, (Depolar & pH) | (Depolar & NO & !ROS)
+KEV, Ca2_c
+CIS, (InsP3 & InsP6) | (cADPR & cGMP)
+GC, NO
+ROP10, ERA1
+Depolar, True
+Atrboh, OST1 & ROP2 & pH & !ABI1
+NO, NIA12 & NOS
+RAC1, ABI1 | !ABA
+NIA12, RCN1
+AGB1, GPA1
+ABI1, pH & !PA & !ROS
+Actin, Ca2_c | !RAC1
+InsP6, InsPK
+PEPC, !ABA
+NOS, Ca2_c
+PA, PLD
+InsP3, PLC
+GPA1, (AGB1 & S1P) | (AGB1 & !GCR1)
+PLC, ABA & Ca2_c
+cADPR, ADPRc
+ROS, Atrboh
+CaIM, ABH1 | ERA1 | ROS | !Depolar
+AnionEM, pH | !ABI1
