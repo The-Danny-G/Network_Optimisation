@@ -1,0 +1,16 @@
+nodedist
+simunion (old version of simunion2)
+data_to_dist (same as simtomatandvec)
+hamming_distance 
+edited_setup? Can't remember what that was for lol
+encodedallrules is just a longer version of encodedrules
+noisy_run_optimised without the seed
+metric (OG version of metric2)
+Any of the irrelevant rule visualisation stuff
+fullsearch2 in experiments?
+twonetdist in experiments
+Most analysis of the rules in Krumseik tbh
+
+
+
+Krumsiek and Krumsiek_mod have real-data elements where there shouldn't be
