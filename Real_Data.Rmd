@@ -18,16 +18,20 @@ This is my attempt to regulate all the nodes seen in the models to a consistent 
 Loading list of model nodes and data nodes from their numpy files
 
 ```{r}
+hema_data <- read.csv("Data/GSE81682_Hematopoiesis.csv")
+
+```
+
+
+```{r}
 library(reticulate)
 library(dplyr)
 library(org.Hs.eg.db)
-#library(nichenetr)
 
+model_genes <- c('CEBPA', 'EKLF', 'FOG1', 'FLI1', 'GATA1', 'GATA2', 'GFI1', 'PU1', 'SCL', 'CJUN', 'EGR1', 'EGR2', 'NAB1', 'NAB2')
 
-np <- import("numpy")
-
-model_genes <- np$load("Data/Krumsiek_genes.npy")
-data_genes <- np$load("Data/data_genes.npy")
+data_genes <- colnames(hema_data)
+data_genes <- toupper(data_genes)
 ```
 
 How many genes are in the data EXACTLY?
@@ -108,18 +112,30 @@ final_mapping <- map_nodes_to_data(model_genes, data_genes)
 ```{r}
 final_mapping
 ```
-Manual overides
+
+Which possibles are also in the data?
 
 ```{r}
-final_mapping[final_mapping$Node=='Gfi1','MapTo'] <- 'GFI1'
-final_mapping[final_mapping$Node=='Gfi1','Possibles'] <- NA
+for (i in 1:(length(model_genes))){
+  
+  if  (!is.na(final_mapping$Possibles[i])){
+    
+    list <- unlist(strsplit(final_mapping$Possibles[i], ", "))
+    
+    for (j in 1:(length(list))){
+      
+       if (list[j] %in% data_genes){
+         
+          print(list[j])
+        
+      } 
+      
+    }
+    
+  }
+  
+}
 
-final_mapping[final_mapping$Node=='cJun','MapTo'] <- 'JUN'
-final_mapping[final_mapping$Node=='cJun','Possibles'] <- NA
-```
-
-```{r}
-final_mapping
 ```
 
 Ones with multiple choices
@@ -132,16 +148,8 @@ verification <- select(org.Hs.eg.db,
 
 verification
 ```
-And subsequent manual overrides
 
-```{r}
-final_mapping[final_mapping$Node=='SCL','MapTo'] <- 'TAL1'
-final_mapping[final_mapping$Node=='SCL','Possibles'] <- NA
-```
 
-```{r}
-final_mapping
-```
 How we doing now?
 
 ```{r}
@@ -163,55 +171,7 @@ pos1
 pos2
 ```
 
-```{r}
-mean()
-```
 
-
-
-
-
-
-
-
-
-
-
-
-
-Trying aliases again?
-
-```{r}
-
-
-verification <- select(org.Hs.eg.db, 
-                       keys = rem, 
-                       columns = c("SYMBOL", "GENENAME"), 
-                       keytype = "ALIAS")
-
-verification
-
-```
-```{r}
-problem_nodes <- c("PU1", "SCL", "cJUN", "CEBPa", "GFI1")
-
-# Query the database to find the official SYMBOL for these ALIASES
-mapping_check <- select(org.Hs.eg.db, 
-                        keys = problem_nodes, 
-                        columns = c("SYMBOL", "GENENAME"), 
-                        keytype = "ALIAS")
-
-print(mapping_check)
-```
-```{r}
-
-
-select(org.Hs.eg.db, 
-       keys = "cJUN", 
-       columns = "SYMBOL", 
-       keytype = "ALIAS")
-
-```
 
 
 
