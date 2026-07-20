@@ -215,10 +215,10 @@ print(f"Nodes: {len(dom.nodes)}, Edges: {len(dom.edges)}")
 ##################################################################
 
 # Loading binarized hematopoeiesis data
-binary = np.load("../../Data/GSE81682_Hematopoiesis_bin.npy")
+binary = np.load("../../Data/GSE81682_Hematopoiesis_Raw_bin_all.npy")
 
 # Converting to mat and vec
-truemat, truevec = simtomatandvec(binary, 5)
+truemat, truevec = simtomatandvec(binary, 11)
 
 # Indexing true rule
 indexed_rules = []
@@ -251,7 +251,7 @@ test_pop, topL, topLscores, fitness_history, gen_scores, gen_model_dists = myGA(
     truerules=truerules,
     num_tries=10,
     subset = True,
-    columns=[10,5,6,8,1],
+    columns=[8,6,4,9,7,5,0,2,3,10,1],
     elite_size=round(pop*0.1),  # Keep top 10% solutions
     selection_type="rank",  # or "tournament"
     crossover_prob=0.5,
