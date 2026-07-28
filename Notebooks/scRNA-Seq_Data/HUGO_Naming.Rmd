@@ -18,7 +18,7 @@ This is my attempt to regulate all the nodes seen in the models to a consistent 
 Loading list of model nodes and data nodes from their numpy files
 
 ```{r}
-hema_data <- read.csv("Data/GSE81682_Hematopoiesis.csv")
+hema_data <- read.csv("../../Data/GSE81682/GSE81682_Haematopoiesis_Raw.csv")
 
 ```
 
@@ -113,32 +113,7 @@ final_mapping <- map_nodes_to_data(model_genes, data_genes)
 final_mapping
 ```
 
-Which possibles are also in the data?
-
-```{r}
-for (i in 1:(length(model_genes))){
-  
-  if  (!is.na(final_mapping$Possibles[i])){
-    
-    list <- unlist(strsplit(final_mapping$Possibles[i], ", "))
-    
-    for (j in 1:(length(list))){
-      
-       if (list[j] %in% data_genes){
-         
-          print(list[j])
-        
-      } 
-      
-    }
-    
-  }
-  
-}
-
-```
-
-Ones with multiple choices
+Clearly CJUN should just be JUN. As for SCL, we have multiple options. Let's look further.
 
 ```{r}
 verification <- select(org.Hs.eg.db, 
@@ -149,27 +124,7 @@ verification <- select(org.Hs.eg.db,
 verification
 ```
 
-
-How we doing now?
-
-```{r}
-print(paste0(sum(final_mapping$MapTo %in% data_genes), " out of ",length(model_genes)))
-```
-
-Ok what's left?
-
-```{r}
-final_mapping$Node[!(final_mapping$MapTo %in% data_genes)]
-```
-
-EgrNab implies we might have to split this up. Let's try
-
-```{r}
-pos1 <- grep("Egr", data_genes, ignore.case = TRUE, value = TRUE)
-pos2 <- grep("Nab", data_genes, ignore.case = TRUE, value = TRUE)
-pos1
-pos2
-```
+TAL1 appears to be the corresponding transcription factor, so we will use that.
 
 
 
