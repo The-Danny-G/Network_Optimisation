@@ -11,6 +11,7 @@ import itertools
 import numpy as np
 import os
 import argparse
+import pickle
 import matplotlib.pyplot as plt
 from matplotlib.animation import FuncAnimation, PillowWriter 
 
@@ -47,9 +48,9 @@ track_ten = args.track_ten
 ## 1) Genetic Algorithm
 ################
 
-model='Krumsiek_mod'
-model_path = "../../Models/CellCollective/Krumsiek_mod"
-method = "scrna_data"
+model='Krumsiek'
+model_path = "../../Models/CellCollective/Krumsiek"
+method = "scrna_data_rest"
 
 ################################# Altered functions for allowing removal of edges
 
@@ -160,12 +161,28 @@ N = len(nodes)
 projs = bo.local_functions()
 
 # Getting a dictionary of all rules and converting from Bonesis format
-rules_dict = projs.as_dict()
+#rules_dict = projs.as_dict()
+
+###################
+# OR using a restricted version
+
+with open('../../Data/Synthetic/restrict_rules_dict.pkl', 'rb') as f:
+    dump = pickle.load(f)
+
+rules_dict = dump
+
+###################
+
+print("1111")
+print(rules_dict)
+
+
 # (reordering?)
 #rules_dict = {k: rules_dict[k] for k in nodes if k in rules_dict}
 rules_dict = {k: rules_dict[k] for k in nodes}
 rules_dict = {k: [marktonot(item) for item in v] for k, v in rules_dict.items()}
 
+print("2222")
 print(rules_dict)
 
 # Converting dictionary to a list compatible with pygad
@@ -215,7 +232,7 @@ print(f"Nodes: {len(dom.nodes)}, Edges: {len(dom.edges)}")
 ##################################################################
 
 # Loading binarized hematopoeiesis data
-binary = np.load("../../Data/GSE81682_Hematopoiesis_Raw_bin_all.npy")
+binary = np.load("../../Data/GSE81682/GSE81682_Haematopoiesis_Raw_bin.npy")
 
 # Converting to mat and vec
 truemat, truevec = simtomatandvec(binary, 11)
@@ -223,9 +240,9 @@ truemat, truevec = simtomatandvec(binary, 11)
 # Indexing true rule
 indexed_rules = []
     
-for i, rule in enumerate(truerules):
-    idx = next(j for j, item in enumerate(gene_space[i]) if np.array_equal(item, rule))
-    indexed_rules.append(idx)
+#for i, rule in enumerate(truerules):
+#    idx = next(j for j, item in enumerate(gene_space[i]) if np.array_equal(item, rule))
+#    indexed_rules.append(idx)
 
 pop = master_pop
 
@@ -249,7 +266,7 @@ test_pop, topL, topLscores, fitness_history, gen_scores, gen_model_dists = myGA(
     runs=10000,
     gene_space=gene_space,
     truerules=truerules,
-    num_tries=10,
+    num_tries=master_gens,
     subset = True,
     columns=[8,6,4,9,7,5,0,2,3,10,1],
     elite_size=round(pop*0.1),  # Keep top 10% solutions

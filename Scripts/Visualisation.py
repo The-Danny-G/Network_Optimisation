@@ -94,7 +94,9 @@ def bestplot(topL,topLscores, truematorder, truevec,lookup, tt_vars, N, n, prob,
     # Plot observed distribution
     axes[0].bar(range(len(truevec[0:10])),truevec[0:10],alpha=.5,color='lightcoral')
     axes[0].set_title("Observed Distribution")
-    axes[0].set_xlabel("State")
+    axes[0].set_xlabel("State", size =15)
+    axes[0].set_xticks(range(len(truevec[0:10])))
+    axes[0].set_xticklabels([])
 
     for i in range(n):
 
@@ -120,8 +122,10 @@ def bestplot(topL,topLscores, truematorder, truevec,lookup, tt_vars, N, n, prob,
 
         # Overlay the distribution of the simulated network
         axes[i+1].bar(range(len(newprobs[0:10])),newprobs[0:10],alpha=.5,color='deepskyblue')
-        axes[i+1].set_title("Score = "+str(-round(topLscores[i],ndigits=3)))
-        axes[i+1].set_xlabel("State")
+        axes[i+1].set_title(f"Network {i+1}",size=15)
+        axes[i+1].set_xlabel("State",size = 15)
+        axes[i+1].set_xticks(range(len(newprobs[0:10])))
+        axes[i+1].set_xticklabels([])
 
 
 ########################

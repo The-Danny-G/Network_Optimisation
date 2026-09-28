@@ -2,7 +2,7 @@
 # the header targets, factors is mandatory to be importable in the R package BoolNet
  
 targets, factors
-GATA2, GATA2&!PU1|GATA2&!CEBPa|GATA1&!PU1|GATA1&!CEBPa|Fli1&!PU1|Fli1&!CEBPa
+GATA2, GATA2&!GATA1&!PU1|GATA2&!FOG1&!PU1
 GATA1, GATA1&!PU1|GATA2&!PU1|Fli1&!PU1
 FOG1, GATA1
 EKLF, GATA1&!Fli1

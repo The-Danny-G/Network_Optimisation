@@ -1,7 +1,6 @@
 ptc	inhibit	PTC
 hh	inhibit	CI
 SLP	activate	EN
-SLP	inhibit	wg
 PTC	inhibit	CIR
 PTC	inhibit	CIA
 HH	activate	PTC
